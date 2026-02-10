@@ -458,8 +458,9 @@ const Ask: React.FC<AskProps> = ({
       // Check if research is complete
       const isComplete = checkIfResearchComplete(fullResponse);
 
-      // Force completion after a maximum number of iterations (5)
-      const forceComplete = researchIteration >= 5;
+      // Force completion after a maximum number of iterations (10)
+      // Increased from 5 to allow deeper exploration for complex Salesforce architecture questions
+      const forceComplete = researchIteration >= 10;
 
       if (forceComplete && !isComplete) {
         // If we're forcing completion, append a comprehensive conclusion to the response
@@ -485,7 +486,7 @@ const Ask: React.FC<AskProps> = ({
       const isComplete = checkIfResearchComplete(response);
       if (isComplete) {
         setResearchComplete(true);
-      } else if (researchIteration > 0 && researchIteration < 5) {
+      } else if (researchIteration > 0 && researchIteration < 10) {
         // Only auto-continue if we're already in a research process and haven't reached max iterations
         // Use setTimeout to avoid potential infinite loops
         const timer = setTimeout(() => {
