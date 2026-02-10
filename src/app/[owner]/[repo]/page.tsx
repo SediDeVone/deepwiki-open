@@ -734,6 +734,187 @@ Remember:
       const fileCount = filteredFileTreeLines.length;
       
       const targetPageCount = Math.max(isComprehensiveView ? fileCount : 5, isComprehensiveView ? 20 : 5);
+
+      // In comprehensive mode, programmatically generate the wiki structure
+      // This bypasses the LLM which often fails to create one page per file due to output token limits
+      if (isComprehensiveView && fileCount > 0) {
+        console.log(`Comprehensive mode: Programmatically generating structure for ${fileCount} files`);
+        
+        // Group files by their directory/category
+        const filesByCategory: Record<string, string[]> = {};
+        
+        for (const filePath of filteredFileTreeLines) {
+          const trimmedPath = filePath.trim();
+          if (!trimmedPath) continue;
+          
+          // Determine category based on file path and extension
+          let category = 'Other';
+          const lowerPath = trimmedPath.toLowerCase();
+          
+          if (lowerPath.includes('/classes/') || lowerPath.endsWith('.cls')) {
+            category = 'Apex Classes';
+          } else if (lowerPath.includes('/triggers/') || lowerPath.endsWith('.trigger')) {
+            category = 'Triggers';
+          } else if (lowerPath.includes('/pages/') || lowerPath.endsWith('.page')) {
+            category = 'Visualforce Pages';
+          } else if (lowerPath.includes('/components/') && lowerPath.endsWith('.component')) {
+            category = 'Visualforce Components';
+          } else if (lowerPath.includes('/aura/')) {
+            if (lowerPath.endsWith('.cmp')) {
+              category = 'Aura Components';
+            } else if (lowerPath.endsWith('.app')) {
+              category = 'Aura Applications';
+            } else if (lowerPath.endsWith('.evt')) {
+              category = 'Aura Events';
+            } else if (lowerPath.endsWith('.js')) {
+              category = 'Aura Controllers';
+            } else {
+              category = 'Aura Components';
+            }
+          } else if (lowerPath.includes('/lwc/')) {
+            category = 'Lightning Web Components';
+          } else if (lowerPath.endsWith('.flow') || lowerPath.includes('/flows/')) {
+            category = 'Flows';
+          } else if (lowerPath.endsWith('.object') || lowerPath.includes('/objects/')) {
+            category = 'Custom Objects';
+          } else if (lowerPath.endsWith('.js')) {
+            category = 'JavaScript';
+          } else if (lowerPath.endsWith('.ts') || lowerPath.endsWith('.tsx')) {
+            category = 'TypeScript';
+          } else if (lowerPath.endsWith('.py')) {
+            category = 'Python';
+          } else if (lowerPath.endsWith('.java')) {
+            category = 'Java';
+          }
+          
+          if (!filesByCategory[category]) {
+            filesByCategory[category] = [];
+          }
+          filesByCategory[category].push(trimmedPath);
+        }
+        
+        // Generate pages and sections programmatically
+        const pages: WikiPage[] = [];
+        const sections: WikiSection[] = [];
+        const rootSections: string[] = [];
+        
+        // Sort categories for consistent ordering
+        const categoryOrder = [
+          'Apex Classes', 'Triggers', 'Visualforce Pages', 'Visualforce Components',
+          'Aura Components', 'Aura Applications', 'Aura Events', 'Aura Controllers',
+          'Lightning Web Components', 'Flows', 'Custom Objects',
+          'JavaScript', 'TypeScript', 'Python', 'Java', 'Other'
+        ];
+        
+        const sortedCategories = Object.keys(filesByCategory).sort((a, b) => {
+          const indexA = categoryOrder.indexOf(a);
+          const indexB = categoryOrder.indexOf(b);
+          if (indexA === -1 && indexB === -1) return a.localeCompare(b);
+          if (indexA === -1) return 1;
+          if (indexB === -1) return -1;
+          return indexA - indexB;
+        });
+        
+        let pageIndex = 0;
+        for (const category of sortedCategories) {
+          const files = filesByCategory[category];
+          const sectionId = `sec-${category.toLowerCase().replace(/\s+/g, '-')}`;
+          const pageIds: string[] = [];
+          
+          // Determine importance based on category
+          const importance: 'high' | 'medium' | 'low' = 
+            ['Apex Classes', 'Triggers', 'Lightning Web Components'].includes(category) ? 'high' :
+            ['Aura Components', 'Visualforce Pages', 'Flows'].includes(category) ? 'medium' : 'low';
+          
+          for (const filePath of files) {
+            const fileName = filePath.split('/').pop() || filePath;
+            const pageId = `page-${pageIndex++}`;
+            pageIds.push(pageId);
+            
+            pages.push({
+              id: pageId,
+              title: fileName,
+              content: '', // Will be generated later
+              filePaths: [filePath],
+              importance,
+              relatedPages: []
+            });
+          }
+          
+          sections.push({
+            id: sectionId,
+            title: category,
+            pages: pageIds
+          });
+          rootSections.push(sectionId);
+        }
+        
+        // Create wiki structure
+        const wikiStructure: WikiStructure = {
+          id: 'wiki',
+          title: `${repo} Documentation`,
+          description: `Comprehensive documentation for ${owner}/${repo}`,
+          pages,
+          sections,
+          rootSections
+        };
+        
+        console.log(`Generated structure with ${pages.length} pages in ${sections.length} sections`);
+        
+        setWikiStructure(wikiStructure);
+        setCurrentPageId(pages.length > 0 ? pages[0].id : undefined);
+        
+        // Start generating content for all pages with controlled concurrency
+        if (pages.length > 0) {
+          const initialInProgress = new Set(pages.map(p => p.id));
+          setPagesInProgress(initialInProgress);
+          
+          console.log(`Starting generation for ${pages.length} pages with controlled concurrency`);
+          
+          const MAX_CONCURRENT = 5;
+          const queue = [...pages];
+          let activeRequests = 0;
+          
+          const processQueue = () => {
+            while (queue.length > 0 && activeRequests < MAX_CONCURRENT) {
+              const page = queue.shift();
+              if (page) {
+                activeRequests++;
+                console.log(`Starting page ${page.title} (${activeRequests} active, ${queue.length} remaining)`);
+                
+                generatePageContent(page, owner, repo)
+                  .finally(() => {
+                    activeRequests--;
+                    console.log(`Finished page ${page.title} (${activeRequests} active, ${queue.length} remaining)`);
+                    
+                    if (queue.length === 0 && activeRequests === 0) {
+                      console.log("All page generation tasks completed.");
+                      setIsLoading(false);
+                      setLoadingMessage(undefined);
+                    } else if (queue.length > 0 && activeRequests < MAX_CONCURRENT) {
+                      processQueue();
+                    }
+                  });
+              }
+            }
+            
+            if (queue.length === 0 && activeRequests === 0 && pages.length > 0) {
+              setIsLoading(false);
+              setLoadingMessage(undefined);
+            }
+          };
+          
+          processQueue();
+        } else {
+          setIsLoading(false);
+          setLoadingMessage(undefined);
+        }
+        
+        setStructureRequestInProgress(false);
+        return; // Exit early - we've handled comprehensive mode programmatically
+      }
+      
+      // Non-comprehensive mode: Use LLM to determine structure (original behavior)
       
       // Prepare request body
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
