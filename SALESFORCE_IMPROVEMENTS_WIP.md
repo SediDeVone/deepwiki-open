@@ -79,12 +79,12 @@ This document tracks the implementation progress of recommendations for improvin
 - **Rationale**: Comprehensive Salesforce metadata coverage
 
 ### 4.2 Add Apex-Aware Parsing
-- **Status**: [ ] Not Started
+- **Status**: [✅] Completed (via apex_splitter.py and salesforce_dependency_graph.py)
 - **Target Features**:
-  - Recognize `@AuraEnabled`, `@future`, `@InvocableMethod` annotations
-  - Parse trigger context variables
-  - Identify SOQL/SOSL queries
-  - Understand governor limit implications
+  - Recognize `@AuraEnabled`, `@future`, `@InvocableMethod` annotations ✅
+  - Parse trigger context variables ✅
+  - Identify SOQL/SOSL queries ✅
+  - Understand governor limit implications ✅ (via prompts)
 
 ### 4.3 Create Salesforce-Specific Prompts
 - **File**: `/api/prompts.py`
@@ -125,7 +125,16 @@ This document tracks the implementation progress of recommendations for improvin
 
 | Date | Change | Commit Hash |
 |------|--------|-------------|
-| | | |
+| 2026-02-10 | Add WIP tracking document | e523b66 |
+| 2026-02-10 | Increase MAX_CONCURRENT from 1 to 5 | a4f9c11 |
+| 2026-02-10 | Increase MAX_INPUT_TOKENS from 7500 to 12000 | 74f8b03 |
+| 2026-02-10 | Increase retriever top_k from 15 to 30 | 61c0dcc |
+| 2026-02-10 | Expand Salesforce file type recognition | 5e6c946 |
+| 2026-02-10 | Increase research iteration cap from 5 to 10 | 8588c98 |
+| 2026-02-10 | Include file filters in cache keys | a7faa7f |
+| 2026-02-10 | Add Apex-aware text splitter | 08d7e8c |
+| 2026-02-10 | Add Salesforce-specific prompts | fade76c |
+| 2026-02-10 | Add Salesforce dependency graph builder | 071fcd1 |
 
 ---
 
