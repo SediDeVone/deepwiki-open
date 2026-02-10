@@ -649,14 +649,33 @@ async def get_processed_projects():
                     stats = await asyncio.to_thread(os.stat, file_path) # Use asyncio.to_thread for os.stat
                     parts = filename.replace("deepwiki_cache_", "").replace(".json", "").split('_')
 
-                    # Expecting repo_type_owner_repo_language
+                    # Cache filename format (with filter hash):
+                    # deepwiki_cache_{repo_type}_{owner}_{repo}_{language}_{filter_hash}.json
+                    # Example: deepwiki_cache_local_local_app_docgen_sfdc_up_en_43098fde.json
+                    # parts = [local, local, app, docgen, sfdc, up, en, 43098fde]
+                    # 
+                    # Legacy format (without filter hash):
+                    # deepwiki_cache_{repo_type}_{owner}_{repo}_{language}.json
                     # Example: deepwiki_cache_github_AsyncFuncAI_deepwiki-open_en.json
                     # parts = [github, AsyncFuncAI, deepwiki-open, en]
+                    
                     if len(parts) >= 4:
                         repo_type = parts[0]
                         owner = parts[1]
-                        language = parts[-1] # language is the last part
-                        repo = "_".join(parts[2:-1]) # repo can contain underscores
+                        
+                        # Check if the last part looks like a filter hash (8 hex characters)
+                        # If so, language is second-to-last; otherwise language is last
+                        last_part = parts[-1]
+                        is_filter_hash = len(last_part) == 8 and all(c in '0123456789abcdef' for c in last_part.lower())
+                        
+                        if is_filter_hash and len(parts) >= 5:
+                            # New format with filter hash
+                            language = parts[-2]
+                            repo = "_".join(parts[2:-2])  # repo is between owner and language
+                        else:
+                            # Legacy format without filter hash
+                            language = parts[-1]
+                            repo = "_".join(parts[2:-1])  # repo can contain underscores
 
                         project_entries.append(
                             ProcessedProjectEntry(
