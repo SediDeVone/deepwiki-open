@@ -34,11 +34,16 @@ This document tracks the implementation progress of recommendations for improvin
 - **Rationale**: Prevent truncation of large Apex classes
 
 ### 2.2 Implement Apex-Aware Chunking
-- **File**: `/api/config/embedder.json`
+- **File**: `/api/apex_splitter.py` (new), `/api/data_pipeline.py`
 - **Current**: Character-based splitting at 2000 chars
 - **Target**: Method/class boundary-aware splitting for Apex files
-- **Status**: [ ] Not Started
+- **Status**: [✅] Completed
 - **Rationale**: Preserve method integrity during chunking
+- **Implementation**: Created ApexAwareTextSplitter class that:
+  - Recognizes Apex annotations (@AuraEnabled, @future, @InvocableMethod, etc.)
+  - Extracts method boundaries using regex patterns
+  - Preserves class/trigger headers in each chunk
+  - Falls back to character-based splitting for non-Apex files
 
 ### 2.3 Increase Retriever Top-K Results
 - **File**: `/api/config/embedder.json`
