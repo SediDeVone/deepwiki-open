@@ -87,8 +87,13 @@ This document tracks the implementation progress of recommendations for improvin
   - Understand governor limit implications
 
 ### 4.3 Create Salesforce-Specific Prompts
-- **Status**: [ ] Not Started
+- **File**: `/api/prompts.py`
+- **Status**: [✅] Completed
 - **Target**: Custom prompts understanding governor limits, bulkification, trigger frameworks
+- **Implementation**: Added three new prompts:
+  - `SALESFORCE_RAG_SYSTEM_PROMPT`: Comprehensive Apex/LWC/Aura knowledge
+  - `SALESFORCE_DEEP_RESEARCH_PROMPT`: Architecture patterns, governor limits, security
+  - `SALESFORCE_WIKI_PAGE_PROMPT`: Documentation guidelines for all Salesforce component types
 
 ### 4.4 Build Dependency Graph
 - **Status**: [ ] Not Started
