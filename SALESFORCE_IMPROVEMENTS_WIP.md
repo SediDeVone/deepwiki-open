@@ -96,8 +96,17 @@ This document tracks the implementation progress of recommendations for improvin
   - `SALESFORCE_WIKI_PAGE_PROMPT`: Documentation guidelines for all Salesforce component types
 
 ### 4.4 Build Dependency Graph
-- **Status**: [ ] Not Started
+- **File**: `/api/salesforce_dependency_graph.py` (new)
+- **Status**: [✅] Completed
 - **Target**: Map relationships between Apex classes, triggers, test classes, and metadata
+- **Implementation**: Created comprehensive dependency graph builder that:
+  - Identifies 14 Salesforce component types (Apex, LWC, Aura, VF, Flows, Objects, etc.)
+  - Extracts class instantiations, static method calls, extends/implements
+  - Parses SOQL queries to identify SObject references
+  - Links test classes to their tested classes
+  - Maps triggers to their SObjects
+  - Tracks LWC/Aura Apex controller dependencies
+  - Provides `get_related_components()` for finding related code
 
 ---
 
