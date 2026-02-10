@@ -415,33 +415,45 @@ IMPORTANT FORMATTING RULES:
                 logger.error(f"Sample embedding sizes: {', '.join(sizes)}")
             raise
 
-    def call(self, query: str, language: str = "en") -> Tuple[List]:
+    def call(self, query: str, language: str = "en") -> List:
         """
         Process a query using RAG.
 
         Args:
             query: The user's query
+            language: Language for the response
 
         Returns:
-            Tuple of (RAGAnswer, retrieved_documents)
+            List of retriever results with documents populated, or empty list on error
         """
         try:
+            # Check if retriever is initialized
+            if not hasattr(self, 'retriever') or self.retriever is None:
+                logger.error("Retriever not initialized. Call prepare_retriever first.")
+                return []
+            
             retrieved_documents = self.retriever(query)
+
+            # Validate retriever response
+            if not retrieved_documents or len(retrieved_documents) == 0:
+                logger.warning("Retriever returned empty results")
+                return []
+            
+            # Check if doc_indices exists and is valid
+            if not hasattr(retrieved_documents[0], 'doc_indices') or retrieved_documents[0].doc_indices is None:
+                logger.warning("Retriever result has no doc_indices")
+                return []
 
             # Fill in the documents
             retrieved_documents[0].documents = [
                 self.transformed_docs[doc_index]
                 for doc_index in retrieved_documents[0].doc_indices
+                if doc_index < len(self.transformed_docs)
             ]
 
             return retrieved_documents
 
         except Exception as e:
             logger.error(f"Error in RAG call: {str(e)}")
-
-            # Create error response
-            error_response = RAGAnswer(
-                rationale="Error occurred while processing the query.",
-                answer=f"I apologize, but I encountered an error while processing your question. Please try again or rephrase your question."
-            )
-            return error_response, []
+            # Return empty list on error - callers should check for empty results
+            return []

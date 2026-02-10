@@ -202,7 +202,12 @@ async def chat_completions_stream(request: ChatCompletionRequest):
                     # This will use the actual RAG implementation
                     retrieved_documents = request_rag(rag_query, language=request.language)
 
-                    if retrieved_documents and retrieved_documents[0].documents:
+                    # Check if we got valid results (list with documents)
+                    if (retrieved_documents and 
+                        isinstance(retrieved_documents, list) and 
+                        len(retrieved_documents) > 0 and
+                        hasattr(retrieved_documents[0], 'documents') and
+                        retrieved_documents[0].documents):
                         # Format context for the prompt in a more structured way
                         documents = retrieved_documents[0].documents
                         logger.info(f"Retrieved {len(documents)} documents")
@@ -210,7 +215,7 @@ async def chat_completions_stream(request: ChatCompletionRequest):
                         # Group documents by file path
                         docs_by_file = {}
                         for doc in documents:
-                            file_path = doc.meta_data.get('file_path', 'unknown')
+                            file_path = doc.meta_data.get('file_path', 'unknown') if doc.meta_data else 'unknown'
                             if file_path not in docs_by_file:
                                 docs_by_file[file_path] = []
                             docs_by_file[file_path].append(doc)
@@ -221,14 +226,14 @@ async def chat_completions_stream(request: ChatCompletionRequest):
                             # Add file header with metadata
                             header = f"## File Path: {file_path}\n\n"
                             # Add document content
-                            content = "\n\n".join([doc.text for doc in docs])
+                            content = "\n\n".join([doc.text for doc in docs if doc.text])
 
                             context_parts.append(f"{header}{content}")
 
                         # Join all parts with clear separation
                         context_text = "\n\n" + "-" * 10 + "\n\n".join(context_parts)
                     else:
-                        logger.warning("No documents retrieved from RAG")
+                        logger.warning("No documents retrieved from RAG or empty result")
                 except Exception as e:
                     logger.error(f"Error in RAG retrieval: {str(e)}")
                     # Continue without RAG if there's an error

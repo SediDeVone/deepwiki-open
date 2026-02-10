@@ -14,6 +14,11 @@ from api.logging_config import setup_logging
 setup_logging()
 logger = logging.getLogger(__name__)
 
+# Maximum characters to send to Ollama embedding model
+# nomic-embed-text has ~8192 token context, roughly 4 chars per token = ~32000 chars
+# Using a conservative limit to avoid context length errors
+MAX_OLLAMA_EMBED_CHARS = 6000
+
 class OllamaModelNotFoundError(Exception):
     """Custom exception for when Ollama model is not found"""
     pass
@@ -63,10 +68,42 @@ class OllamaDocumentProcessor(DataComponent):
     """
     Process documents for Ollama embeddings by processing one document at a time.
     Adalflow Ollama Client does not support batch embedding, so we need to process each document individually.
+    
+    This processor also handles text truncation to avoid exceeding Ollama's context length limits.
     """
-    def __init__(self, embedder: adal.Embedder) -> None:
+    def __init__(self, embedder: adal.Embedder, max_chars: int = MAX_OLLAMA_EMBED_CHARS) -> None:
         super().__init__()
         self.embedder = embedder
+        self.max_chars = max_chars
+
+    def _truncate_text(self, text: str, file_path: str = "unknown") -> str:
+        """
+        Truncate text to fit within Ollama's context length limit.
+        
+        Args:
+            text: The text to potentially truncate
+            file_path: File path for logging purposes
+            
+        Returns:
+            Truncated text if necessary, otherwise original text
+        """
+        if len(text) <= self.max_chars:
+            return text
+        
+        # Truncate and add indicator
+        truncated = text[:self.max_chars]
+        
+        # Try to truncate at a natural boundary (newline or space)
+        last_newline = truncated.rfind('\n', self.max_chars - 500, self.max_chars)
+        if last_newline > self.max_chars - 500:
+            truncated = truncated[:last_newline]
+        else:
+            last_space = truncated.rfind(' ', self.max_chars - 100, self.max_chars)
+            if last_space > self.max_chars - 100:
+                truncated = truncated[:last_space]
+        
+        logger.warning(f"Truncated document '{file_path}' from {len(text)} to {len(truncated)} chars for Ollama embedding")
+        return truncated + "\n... [truncated]"
 
     def __call__(self, documents: Sequence[Document]) -> Sequence[Document]:
         output = deepcopy(documents)
@@ -74,11 +111,25 @@ class OllamaDocumentProcessor(DataComponent):
 
         successful_docs = []
         expected_embedding_size = None
+        truncated_count = 0
 
         for i, doc in enumerate(tqdm(output, desc="Processing documents for Ollama embeddings")):
             try:
+                file_path = getattr(doc, 'meta_data', {}).get('file_path', f'document_{i}') if doc.meta_data else f'document_{i}'
+                
+                # Truncate text if it exceeds the maximum length
+                original_text = doc.text or ""
+                text_to_embed = self._truncate_text(original_text, file_path)
+                
+                if len(text_to_embed) < len(original_text):
+                    truncated_count += 1
+                
+                if not text_to_embed.strip():
+                    logger.warning(f"Document '{file_path}' has empty text after processing, skipping")
+                    continue
+                
                 # Get embedding for a single document
-                result = self.embedder(input=doc.text)
+                result = self.embedder(input=text_to_embed)
                 if result.data and len(result.data) > 0:
                     embedding = result.data[0].embedding
 
@@ -87,7 +138,6 @@ class OllamaDocumentProcessor(DataComponent):
                         expected_embedding_size = len(embedding)
                         logger.info(f"Expected embedding size set to: {expected_embedding_size}")
                     elif len(embedding) != expected_embedding_size:
-                        file_path = getattr(doc, 'meta_data', {}).get('file_path', f'document_{i}')
                         logger.warning(f"Document '{file_path}' has inconsistent embedding size {len(embedding)} != {expected_embedding_size}, skipping")
                         continue
 
@@ -95,11 +145,18 @@ class OllamaDocumentProcessor(DataComponent):
                     output[i].vector = embedding
                     successful_docs.append(output[i])
                 else:
-                    file_path = getattr(doc, 'meta_data', {}).get('file_path', f'document_{i}')
                     logger.warning(f"Failed to get embedding for document '{file_path}', skipping")
             except Exception as e:
-                file_path = getattr(doc, 'meta_data', {}).get('file_path', f'document_{i}')
-                logger.error(f"Error processing document '{file_path}': {e}, skipping")
+                file_path = getattr(doc, 'meta_data', {}).get('file_path', f'document_{i}') if doc.meta_data else f'document_{i}'
+                error_msg = str(e)
+                
+                # Check for context length error and provide helpful message
+                if 'context length' in error_msg.lower() or 'input length' in error_msg.lower():
+                    logger.error(f"Document '{file_path}' exceeds Ollama context length even after truncation. Text length: {len(doc.text or '')} chars. Consider reducing chunk_size in embedder config.")
+                else:
+                    logger.error(f"Error processing document '{file_path}': {e}, skipping")
 
+        if truncated_count > 0:
+            logger.info(f"Truncated {truncated_count} documents to fit Ollama context length")
         logger.info(f"Successfully processed {len(successful_docs)}/{len(output)} documents with consistent embeddings")
         return successful_docs
