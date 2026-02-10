@@ -695,15 +695,68 @@ def get_bitbucket_file_content(repo_url: str, file_path: str, access_token: str 
         raise ValueError(f"Failed to get file content: {str(e)}")
 
 
-def get_file_content(repo_url: str, file_path: str, repo_type: str = None, access_token: str = None) -> str:
+def get_local_file_content(repo_path: str, file_path: str) -> str:
     """
-    Retrieves the content of a file from a Git repository (GitHub or GitLab).
+    Retrieves the content of a file from a local repository.
 
     Args:
-        repo_type (str): Type of repository
-        repo_url (str): The URL of the repository
+        repo_path (str): The local path to the repository root
+        file_path (str): The relative path to the file within the repository
+
+    Returns:
+        str: The content of the file as a string
+
+    Raises:
+        ValueError: If the file cannot be read or does not exist
+    """
+    try:
+        # Normalize the repo path (handle paths like /mnt/repos/...)
+        repo_path = repo_path.strip()
+        
+        # Construct the full file path
+        full_path = os.path.join(repo_path, file_path)
+        
+        # Normalize the path to handle any .. or . components
+        full_path = os.path.normpath(full_path)
+        
+        # Security check: ensure the file is within the repo directory
+        repo_path_normalized = os.path.normpath(repo_path)
+        if not full_path.startswith(repo_path_normalized):
+            raise ValueError(f"File path '{file_path}' is outside the repository directory")
+        
+        # Check if file exists
+        if not os.path.isfile(full_path):
+            raise ValueError(f"File not found: {full_path}")
+        
+        # Read and return the file content
+        logger.info(f"Reading local file: {full_path}")
+        with open(full_path, 'r', encoding='utf-8') as f:
+            content = f.read()
+        
+        return content
+        
+    except UnicodeDecodeError:
+        # Try with latin-1 encoding as fallback
+        try:
+            with open(full_path, 'r', encoding='latin-1') as f:
+                content = f.read()
+            logger.warning(f"File {file_path} was read with latin-1 encoding (UTF-8 failed)")
+            return content
+        except Exception as e:
+            raise ValueError(f"Failed to read file content (encoding error): {str(e)}")
+    except Exception as e:
+        raise ValueError(f"Failed to get local file content: {str(e)}")
+
+
+def get_file_content(repo_url: str, file_path: str, repo_type: str = None, access_token: str = None) -> str:
+    """
+    Retrieves the content of a file from a Git repository (GitHub, GitLab, Bitbucket, or local).
+
+    Args:
+        repo_type (str): Type of repository ('github', 'gitlab', 'bitbucket', or 'local')
+        repo_url (str): The URL of the repository or local path for local repositories
         file_path (str): The path to the file within the repository
-        access_token (str, optional): Access token for private repositories
+        access_token (str, optional): Access token for private repositories (not used for local)
 
     Returns:
         str: The content of the file as a string
@@ -717,8 +770,10 @@ def get_file_content(repo_url: str, file_path: str, repo_type: str = None, acces
         return get_gitlab_file_content(repo_url, file_path, access_token)
     elif repo_type == "bitbucket":
         return get_bitbucket_file_content(repo_url, file_path, access_token)
+    elif repo_type == "local":
+        return get_local_file_content(repo_url, file_path)
     else:
-        raise ValueError("Unsupported repository type. Only GitHub, GitLab, and Bitbucket are supported.")
+        raise ValueError(f"Unsupported repository type: {repo_type}. Supported types: github, gitlab, bitbucket, local.")
 
 class DatabaseManager:
     """
