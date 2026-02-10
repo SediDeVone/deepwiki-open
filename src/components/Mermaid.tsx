@@ -420,13 +420,26 @@ const Mermaid: React.FC<MermaidProps> = ({ chart, className = '', zoomingEnabled
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
-            図表レンダリングエラー
+            図表レンダリングエラー / Diagram Rendering Error
           </div>
         </div>
-        <div ref={mermaidRef} className="text-xs overflow-auto"></div>
-        <div className="mt-3 text-xs text-[var(--muted)] font-serif">
-          図表に構文エラーがあり、レンダリングできません。
+        <div className="text-xs text-[var(--muted)] mb-3">
+          図表に構文エラーがあり、レンダリングできません。<br/>
+          <span className="text-[var(--foreground)]/70">The diagram contains a syntax error and cannot be rendered.</span>
         </div>
+        <details className="text-xs">
+          <summary className="cursor-pointer text-[var(--accent-primary)] hover:underline mb-2">
+            エラー詳細を表示 / Show error details
+          </summary>
+          <div className="mt-2 p-2 bg-[var(--background)] rounded border border-[var(--border-color)]">
+            <div className="text-[var(--highlight)] mb-2 font-mono text-xs break-all">
+              {error}
+            </div>
+            <div className="text-[var(--muted)] text-xs mb-1">Mermaid code:</div>
+            <pre className="text-xs overflow-auto p-2 bg-gray-100 dark:bg-gray-800 rounded max-h-48 whitespace-pre-wrap break-all">{chart}</pre>
+          </div>
+        </details>
+        <div ref={mermaidRef} className="hidden"></div>
       </div>
     );
   }

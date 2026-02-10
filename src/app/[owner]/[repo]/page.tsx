@@ -457,10 +457,22 @@ Based ONLY on the content of the \`[RELEVANT_SOURCE_FILES]\`:
     *   EXTENSIVELY use Mermaid diagrams (e.g., \`flowchart TD\`, \`sequenceDiagram\`, \`classDiagram\`, \`erDiagram\`, \`graph TD\`) to visually represent architectures, flows, relationships, and schemas found in the source files.
     *   Ensure diagrams are accurate and directly derived from information in the \`[RELEVANT_SOURCE_FILES]\`.
     *   Provide a brief explanation before or after each diagram to give context.
-    *   CRITICAL: All diagrams MUST follow strict vertical orientation:
-       - Use "graph TD" (top-down) directive for flow diagrams
-       - NEVER use "graph LR" (left-right)
+    *   **CRITICAL MERMAID SYNTAX RULES (to avoid rendering errors):**
+       - **Node IDs**: Use simple alphanumeric IDs without spaces or special characters. Use underscores instead of spaces: \`UserInput\` not \`User Input\`
+       - **Node Labels**: Put labels in square brackets, quotes, or parentheses: \`A[User Input]\` or \`A["User Input"]\`
+       - **Special Characters**: Escape or quote labels containing special characters like parentheses, brackets, or quotes
+       - **Arrow Syntax**: Use correct arrow syntax - \`-->\` for arrows, \`---\` for lines. Do NOT use \`->\` alone in flowcharts
+       - **Subgraphs**: Always close subgraphs with \`end\` keyword
+       - **No Empty Nodes**: Every node must have content
+       - Use "graph TD" or "flowchart TD" (top-down) directive for flow diagrams
+       - NEVER use "graph LR" (left-right) as it causes rendering issues
        - Maximum node width should be 3-4 words
+       - **Common Errors to Avoid:**
+         - Do NOT use \`:\` in node IDs (use it only for labels after the node definition)
+         - Do NOT use unbalanced brackets or parentheses
+         - Do NOT use HTML tags inside Mermaid diagrams
+         - Do NOT use \`&\` symbol - use "and" instead
+         - Do NOT start node IDs with numbers
        - For sequence diagrams:
          - Start with "sequenceDiagram" directive on its own line
          - Define ALL participants at the beginning using "participant" keyword
