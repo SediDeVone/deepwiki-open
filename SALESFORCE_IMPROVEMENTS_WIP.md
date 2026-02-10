@@ -30,7 +30,7 @@ This document tracks the implementation progress of recommendations for improvin
 - **File**: `/api/rag.py`
 - **Current**: `MAX_INPUT_TOKENS = 7500`
 - **Target**: `MAX_INPUT_TOKENS = 12000`
-- **Status**: [ ] Not Started
+- **Status**: [✅] Completed
 - **Rationale**: Prevent truncation of large Apex classes
 
 ### 2.2 Implement Apex-Aware Chunking

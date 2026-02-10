@@ -46,7 +46,9 @@ from api.data_pipeline import DatabaseManager
 logger = logging.getLogger(__name__)
 
 # Maximum token limit for embedding models
-MAX_INPUT_TOKENS = 7500  # Safe threshold below 8192 token limit
+# Increased from 7500 to 12000 to handle large Apex classes in Salesforce projects
+# Most modern embedding models support 8192+ tokens, and LLMs support much higher limits
+MAX_INPUT_TOKENS = 12000
 
 class Memory(adal.core.component.DataComponent):
     """Simple conversation management with a list of dialog turns."""
