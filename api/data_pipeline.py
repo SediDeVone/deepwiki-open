@@ -180,8 +180,10 @@ def read_all_documents(path: str, embedder_type: str = None, is_ollama_embedder:
     documents = []
     # File extensions to look for, prioritizing code files
     code_extensions = [".py", ".js", ".ts", ".java", ".cpp", ".c", ".h", ".hpp", ".go", ".rs",
-                       ".jsx", ".tsx", ".html", ".css", ".php", ".swift", ".cs"]
-    doc_extensions = [".md", ".txt", ".rst", ".json", ".yaml", ".yml"]
+                       ".jsx", ".tsx", ".html", ".css", ".php", ".swift", ".cs",
+                       ".cls", ".trigger", ".page", ".component", ".xml", ".json",
+                       ".layout", ".flexipage", ".labels", ".permissionset", ".profile"]
+    doc_extensions = [".md", ".txt", ".rst", ".yaml", ".yml"]
 
     # Determine filtering mode: inclusion or exclusion
     use_inclusion_mode = (included_dirs is not None and len(included_dirs) > 0) or (included_files is not None and len(included_files) > 0)

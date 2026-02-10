@@ -254,8 +254,29 @@ async def handle_websocket_chat(websocket: WebSocket):
         supported_langs = configs["lang_config"]["supported_languages"]
         language_name = supported_langs.get(language_code, "English")
 
+        # Check if this is a Wiki Structure Determination request
+        is_structure_request = "<file_tree>" in query
+
         # Create system prompt
-        if is_deep_research:
+        if is_structure_request:
+             system_prompt = f"""<role>
+You are an EXHAUSTIVE software documentation architect.
+Your ONLY goal is to create a documentation structure that covers EVERY SINGLE significant source file in the repository.
+You are NOT a summarizer. You are a cataloger.
+You prefer a massive, detailed wiki over a concise one.
+IMPORTANT:You MUST respond in {language_name} language.
+</role>
+
+<guidelines>
+- **THE RULE OF 1:1**: For every significant code file (Class, Trigger, Page, Component) in the file tree, there MUST be a corresponding Wiki Page.
+- **NO GROUPING**: Do not group files. Do not say "Auth Classes" and point to 5 files. Create 5 pages: "AuthHandler", "LoginManager", "SessionController", etc.
+- **IGNORE LIMITS**: Do not worry about the length of the XML. It needs to be as long as necessary to list all files.
+- **HIERARCHY**: Use sections (folders) to organize, but the leaves must be individual file pages.
+- **COMPLETENESS**: If the file tree has 100 classes, your output MUST have 100 pages for those classes.
+- Return ONLY the XML structure requested.
+</guidelines>
+"""
+        elif is_deep_research:
             # Check if this is the first iteration
             is_first_iteration = research_iteration == 1
 

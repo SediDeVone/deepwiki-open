@@ -702,6 +702,16 @@ Remember:
       // Get repository URL
       const repoUrl = getRepoUrl(effectiveRepoInfo);
 
+      // Calculate file count for dynamic prompting
+      const sourceExtensions = ['.cls', '.trigger', '.java', '.py', '.js', '.ts', '.tsx', '.jsx', '.go', '.rs', '.c', '.cpp', '.h', '.cs', '.php', '.rb', '.swift', '.kt', '.layout', '.component', '.page'];
+      
+      // Filter the file tree to only show relevant files to the AI. This drastically reduces context noise.
+      const filteredFileTreeLines = fileTree.split('\n').filter(line => sourceExtensions.some(ext => line.trim().endsWith(ext)));
+      const filteredFileTree = filteredFileTreeLines.join('\n');
+      const fileCount = filteredFileTreeLines.length;
+      
+      const targetPageCount = Math.max(isComprehensiveView ? fileCount : 5, isComprehensiveView ? 20 : 5);
+      
       // Prepare request body
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const requestBody: Record<string, any> = {
@@ -711,9 +721,9 @@ Remember:
           role: 'user',
 content: `Analyze this GitHub repository ${owner}/${repo} and create a wiki structure for it.
 
-1. The complete file tree of the project:
+1. The RELEVANT file tree of the project (filtered for importance):
 <file_tree>
-${fileTree}
+${filteredFileTree}
 </file_tree>
 
 2. The README file of the project:
@@ -735,62 +745,39 @@ IMPORTANT: The wiki content will be generated in ${language === 'en' ? 'English'
             language === "ru" ? "Русский (Russian)" :
             'English'} language.
 
-When designing the wiki structure, include pages that would benefit from visual diagrams, such as:
-- Architecture overviews
-- Data flow descriptions
-- Component relationships
-- Process workflows
-- State machines
-- Class hierarchies
-
 ${isComprehensiveView ? `
-Create a structured wiki with the following main sections:
-- Overview (general information about the project)
-- System Architecture (how the system is designed)
-- Core Features (key functionality)
-- Data Management/Flow: If applicable, how data is stored, processed, accessed, and managed (e.g., database schema, data pipelines, state management).
-- Frontend Components (UI elements, if applicable.)
-- Backend Systems (server-side components)
-- Model Integration (AI model connections)
-- Deployment/Infrastructure (how to deploy, what's the infrastructure like)
-- Extensibility and Customization: If the project architecture supports it, explain how to extend or customize its functionality (e.g., plugins, theming, custom modules, hooks).
-
-Each section should contain relevant pages. For example, the "Frontend Components" section might include pages for "Home Page", "Repository Wiki Page", "Ask Component", etc.
+Create a structured wiki that MIRRORS the filesystem structure.
+- DO NOT create generic sections like "Overview", "System Architecture", "Core Features".
+- Create sections based on the actual folders in the repository (e.g., "Apex Classes", "Triggers", "Components").
+- Inside each section, create a page for EVERY file listed in the <file_tree>.
 
 Return your analysis in the following XML format:
 
 <wiki_structure>
-  <title>[Overall title for the wiki]</title>
-  <description>[Brief description of the repository]</description>
+  <title>[Repository Name] Documentation</title>
+  <description>Exhaustive documentation of all source files.</description>
   <sections>
-    <section id="section-1">
-      <title>[Section title]</title>
+    <section id="sec-classes">
+      <title>Apex Classes</title>
       <pages>
-        <page_ref>page-1</page_ref>
-        <page_ref>page-2</page_ref>
+        <page_ref>cls-1</page_ref>
+        <page_ref>cls-2</page_ref>
+        <!-- List ALL classes here -->
       </pages>
-      <subsections>
-        <section_ref>section-2</section_ref>
-      </subsections>
     </section>
-    <!-- More sections as needed -->
+    <!-- Create sections for Triggers, Components, etc. -->
   </sections>
   <pages>
-    <page id="page-1">
-      <title>[Page title]</title>
-      <description>[Brief description of what this page will cover]</description>
-      <importance>high|medium|low</importance>
+    <!-- Generate a page entry for EVERY single file detected -->
+    <page id="cls-1">
+      <title>[FileName].cls</title>
+      <description>Documentation for [FileName] class</description>
+      <importance>high</importance>
       <relevant_files>
-        <file_path>[Path to a relevant file]</file_path>
-        <!-- More file paths as needed -->
+        <file_path>path/to/[FileName].cls</file_path>
       </relevant_files>
-      <related_pages>
-        <related>page-2</related>
-        <!-- More related page IDs as needed -->
-      </related_pages>
-      <parent_section>section-1</parent_section>
     </page>
-    <!-- More pages as needed -->
+    <!-- Repeat for all ${fileCount} files -->
   </pages>
 </wiki_structure>
 ` : `
@@ -802,18 +789,12 @@ Return your analysis in the following XML format:
   <pages>
     <page id="page-1">
       <title>[Page title]</title>
-      <description>[Brief description of what this page will cover]</description>
-      <importance>high|medium|low</importance>
+      <description>Description of [Page Title]</description>
+      <importance>high</importance>
       <relevant_files>
         <file_path>[Path to a relevant file]</file_path>
-        <!-- More file paths as needed -->
       </relevant_files>
-      <related_pages>
-        <related>page-2</related>
-        <!-- More related page IDs as needed -->
-      </related_pages>
     </page>
-    <!-- More pages as needed -->
   </pages>
 </wiki_structure>
 `}
@@ -821,14 +802,15 @@ Return your analysis in the following XML format:
 IMPORTANT FORMATTING INSTRUCTIONS:
 - Return ONLY the valid XML structure specified above
 - DO NOT wrap the XML in markdown code blocks (no \`\`\` or \`\`\`xml)
-- DO NOT include any explanation text before or after the XML
-- Ensure the XML is properly formatted and valid
 - Start directly with <wiki_structure> and end with </wiki_structure>
 
 IMPORTANT:
-1. Create ${isComprehensiveView ? '8-12' : '4-6'} pages that would make a ${isComprehensiveView ? 'comprehensive' : 'concise'} wiki for this repository
-2. Each page should focus on a specific aspect of the codebase (e.g., architecture, key features, setup)
-3. The relevant_files should be actual files from the repository that would be used to generate that page
+1. I detected **${fileCount}** relevant files in the provided tree.
+   - You MUST create exactly **${fileCount}** pages. ONE PAGE PER FILE.
+   - **CRITICAL:** Do NOT hallucinate descriptions. Use generic descriptions like "Documentation for [FileName]".
+   - Do NOT skip any file listed in the <file_tree>.
+   - Do NOT group files.
+   - The <relevant_files> tag MUST contain the exact path from the file tree.
 4. Return ONLY valid XML with the structure specified above, with no markdown code block delimiters`
         }]
       };

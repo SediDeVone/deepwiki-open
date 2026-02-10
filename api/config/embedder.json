@@ -1,6 +1,10 @@
 {
   "embedder": {
     "client_class": "OpenAIClient",
+    "initialize_kwargs": {
+      "api_key": "${OPENAI_API_KEY}",
+      "base_url": "${OPENAI_BASE_URL}"
+    },
     "batch_size": 500,
     "model_kwargs": {
       "model": "text-embedding-3-small",
@@ -11,11 +15,17 @@
   "embedder_ollama": {
     "client_class": "OllamaClient",
     "model_kwargs": {
-      "model": "nomic-embed-text"
+      "model": "nomic-embed-text",
+      "options": {
+        "num_ctx": 16384
+      }
     }
   },
   "embedder_google": {
     "client_class": "GoogleEmbedderClient",
+    "initialize_kwargs": {
+      "api_key": "${GOOGLE_API_KEY}"
+    },
     "batch_size": 100,
     "model_kwargs": {
       "model": "text-embedding-004",
@@ -31,11 +41,11 @@
     }
   },
   "retriever": {
-    "top_k": 20
+    "top_k": 15
   },
   "text_splitter": {
-    "split_by": "word",
-    "chunk_size": 350,
-    "chunk_overlap": 100
+    "split_by": "character",
+    "chunk_size": 2000,
+    "chunk_overlap": 200
   }
 }
