@@ -44,7 +44,7 @@ This document tracks the implementation progress of recommendations for improvin
 - **File**: `/api/config/embedder.json`
 - **Current**: `top_k: 15`
 - **Target**: `top_k: 30`
-- **Status**: [ ] Not Started
+- **Status**: [✅] Completed
 - **Rationale**: Capture more cross-references in complex Salesforce architectures
 
 ---
