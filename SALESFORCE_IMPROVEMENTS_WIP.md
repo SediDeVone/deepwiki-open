@@ -69,8 +69,8 @@ This document tracks the implementation progress of recommendations for improvin
 ### 4.1 Expand File Type Recognition
 - **File**: `/src/app/[owner]/[repo]/page.tsx`
 - **Current Extensions**: `.cls`, `.trigger`
-- **Target Extensions**: Add `.page`, `.component`, `.cmp`, `.app`, `.evt`, `.object`, `.flow`, `-meta.xml`
-- **Status**: [ ] Not Started
+- **Target Extensions**: Add `.page`, `.component`, `.cmp`, `.app`, `.evt`, `.intf`, `.tokens`, `.auradoc`, `.object`, `.field`, `.flow`, `.workflow`, `.permissionset`, `.profile`, `.layout`, `-meta.xml`
+- **Status**: [✅] Completed
 - **Rationale**: Comprehensive Salesforce metadata coverage
 
 ### 4.2 Add Apex-Aware Parsing

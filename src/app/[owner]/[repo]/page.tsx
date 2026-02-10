@@ -703,7 +703,22 @@ Remember:
       const repoUrl = getRepoUrl(effectiveRepoInfo);
 
       // Calculate file count for dynamic prompting
-      const sourceExtensions = ['.cls', '.trigger', '.java', '.py', '.js', '.ts', '.tsx', '.jsx', '.go', '.rs', '.c', '.cpp', '.h', '.cs', '.php', '.rb', '.swift', '.kt', '.layout', '.component', '.page'];
+      // Extended to include comprehensive Salesforce metadata file types
+      const sourceExtensions = [
+        // Salesforce Apex
+        '.cls', '.trigger',
+        // Salesforce Visualforce
+        '.page', '.component',
+        // Salesforce Aura Components
+        '.cmp', '.app', '.evt', '.intf', '.tokens', '.auradoc',
+        // Salesforce Lightning Web Components (LWC)
+        '.html',
+        // Salesforce Metadata
+        '.object', '.field', '.flow', '.workflow', '.permissionset', '.profile', '.layout',
+        '-meta.xml',
+        // General programming languages
+        '.java', '.py', '.js', '.ts', '.tsx', '.jsx', '.go', '.rs', '.c', '.cpp', '.h', '.cs', '.php', '.rb', '.swift', '.kt'
+      ];
       
       // Filter the file tree to only show relevant files to the AI. This drastically reduces context noise.
       const filteredFileTreeLines = fileTree.split('\n').filter(line => sourceExtensions.some(ext => line.trim().endsWith(ext)));
