@@ -322,7 +322,9 @@ DEFAULT_EXCLUDED_FILES: List[str] = [
     "*.egg", "*.egg-info", "*.dist-info", "*.eggs", "node_modules",
     "bower_components", "jspm_packages", "lib-cov", "coverage", "htmlcov",
     ".nyc_output", ".tox", "dist", "build", "bld", "out", "bin", "target",
-    "packages/*/dist", "packages/*/build", ".output"
+    "packages/*/dist", "packages/*/build", ".output",
+    # Salesforce metadata files (deployment descriptors with minimal documentation value)
+    "*-meta.xml"
 ]
 
 # Initialize empty configuration

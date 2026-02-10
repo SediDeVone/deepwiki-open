@@ -704,6 +704,7 @@ Remember:
 
       // Calculate file count for dynamic prompting
       // Extended to include comprehensive Salesforce metadata file types
+      // NOTE: -meta.xml files are excluded as they don't provide much documentation value
       const sourceExtensions = [
         // Salesforce Apex
         '.cls', '.trigger',
@@ -713,15 +714,22 @@ Remember:
         '.cmp', '.app', '.evt', '.intf', '.tokens', '.auradoc',
         // Salesforce Lightning Web Components (LWC)
         '.html',
-        // Salesforce Metadata
+        // Salesforce Metadata (excluding -meta.xml which are just deployment descriptors)
         '.object', '.field', '.flow', '.workflow', '.permissionset', '.profile', '.layout',
-        '-meta.xml',
         // General programming languages
         '.java', '.py', '.js', '.ts', '.tsx', '.jsx', '.go', '.rs', '.c', '.cpp', '.h', '.cs', '.php', '.rb', '.swift', '.kt'
       ];
       
       // Filter the file tree to only show relevant files to the AI. This drastically reduces context noise.
-      const filteredFileTreeLines = fileTree.split('\n').filter(line => sourceExtensions.some(ext => line.trim().endsWith(ext)));
+      // Also exclude -meta.xml files which are just deployment descriptors with minimal documentation value
+      const filteredFileTreeLines = fileTree.split('\n').filter(line => {
+        const trimmedLine = line.trim();
+        // Check if line ends with any source extension
+        const hasSourceExtension = sourceExtensions.some(ext => trimmedLine.endsWith(ext));
+        // Exclude -meta.xml files as they are deployment descriptors
+        const isMetaXml = trimmedLine.endsWith('-meta.xml');
+        return hasSourceExtension && !isMetaXml;
+      });
       const filteredFileTree = filteredFileTreeLines.join('\n');
       const fileCount = filteredFileTreeLines.length;
       

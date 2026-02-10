@@ -119,7 +119,8 @@
       "target",
       "packages/*/dist", 
       "packages/*/build", 
-      ".output"
+      ".output",
+      "*-meta.xml"
     ]
   },
   "repository": {

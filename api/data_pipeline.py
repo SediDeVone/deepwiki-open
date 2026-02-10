@@ -298,7 +298,13 @@ def read_all_documents(path: str, embedder_type: str = None, is_ollama_embedder:
             # Check if file matches excluded file patterns
             if not is_excluded:
                 for excluded_file in excluded_files:
-                    if file_name == excluded_file:
+                    # Handle wildcard patterns like *-meta.xml
+                    if excluded_file.startswith("*"):
+                        suffix = excluded_file[1:]  # Remove the * prefix
+                        if file_name.endswith(suffix):
+                            is_excluded = True
+                            break
+                    elif file_name == excluded_file:
                         is_excluded = True
                         break
 
