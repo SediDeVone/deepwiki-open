@@ -108,6 +108,10 @@ class WikiCacheRequest(BaseModel):
     generated_pages: Dict[str, WikiPage]
     provider: str
     model: str
+    # Filter parameters for cache key differentiation
+    excluded_dirs: Optional[List[str]] = None
+    included_files: Optional[List[str]] = None
+    is_comprehensive: Optional[bool] = False
 
 class WikiExportRequest(BaseModel):
     """
@@ -405,14 +409,47 @@ app.add_websocket_route("/ws/chat", handle_websocket_chat)
 WIKI_CACHE_DIR = os.path.join(get_adalflow_default_root_path(), "wikicache")
 os.makedirs(WIKI_CACHE_DIR, exist_ok=True)
 
-def get_wiki_cache_path(owner: str, repo: str, repo_type: str, language: str) -> str:
-    """Generates the file path for a given wiki cache."""
-    filename = f"deepwiki_cache_{repo_type}_{owner}_{repo}_{language}.json"
+import hashlib
+
+def get_wiki_cache_path(
+    owner: str, 
+    repo: str, 
+    repo_type: str, 
+    language: str,
+    excluded_dirs: Optional[List[str]] = None,
+    included_files: Optional[List[str]] = None,
+    is_comprehensive: bool = False
+) -> str:
+    """
+    Generates the file path for a given wiki cache.
+    Includes filter parameters in the cache key to prevent serving stale documentation
+    when filters change (important for large Salesforce projects with different views).
+    """
+    # Create a hash of the filter parameters to include in the filename
+    filter_data = {
+        'excluded_dirs': sorted(excluded_dirs) if excluded_dirs else [],
+        'included_files': sorted(included_files) if included_files else [],
+        'is_comprehensive': is_comprehensive
+    }
+    filter_hash = hashlib.md5(json.dumps(filter_data, sort_keys=True).encode()).hexdigest()[:8]
+    
+    filename = f"deepwiki_cache_{repo_type}_{owner}_{repo}_{language}_{filter_hash}.json"
     return os.path.join(WIKI_CACHE_DIR, filename)
 
-async def read_wiki_cache(owner: str, repo: str, repo_type: str, language: str) -> Optional[WikiCacheData]:
+async def read_wiki_cache(
+    owner: str, 
+    repo: str, 
+    repo_type: str, 
+    language: str,
+    excluded_dirs: Optional[List[str]] = None,
+    included_files: Optional[List[str]] = None,
+    is_comprehensive: bool = False
+) -> Optional[WikiCacheData]:
     """Reads wiki cache data from the file system."""
-    cache_path = get_wiki_cache_path(owner, repo, repo_type, language)
+    cache_path = get_wiki_cache_path(
+        owner, repo, repo_type, language,
+        excluded_dirs, included_files, is_comprehensive
+    )
     if os.path.exists(cache_path):
         try:
             with open(cache_path, 'r', encoding='utf-8') as f:
@@ -425,7 +462,10 @@ async def read_wiki_cache(owner: str, repo: str, repo_type: str, language: str) 
 
 async def save_wiki_cache(data: WikiCacheRequest) -> bool:
     """Saves wiki cache data to the file system."""
-    cache_path = get_wiki_cache_path(data.repo.owner, data.repo.repo, data.repo.type, data.language)
+    cache_path = get_wiki_cache_path(
+        data.repo.owner, data.repo.repo, data.repo.type, data.language,
+        data.excluded_dirs, data.included_files, data.is_comprehensive or False
+    )
     logger.info(f"Attempting to save wiki cache. Path: {cache_path}")
     try:
         payload = WikiCacheData(
@@ -463,18 +503,29 @@ async def get_cached_wiki(
     owner: str = Query(..., description="Repository owner"),
     repo: str = Query(..., description="Repository name"),
     repo_type: str = Query(..., description="Repository type (e.g., github, gitlab)"),
-    language: str = Query(..., description="Language of the wiki content")
+    language: str = Query(..., description="Language of the wiki content"),
+    excluded_dirs: Optional[str] = Query(None, description="Comma-separated list of excluded directories"),
+    included_files: Optional[str] = Query(None, description="Comma-separated list of included files"),
+    is_comprehensive: bool = Query(False, description="Whether comprehensive view is enabled")
 ):
     """
     Retrieves cached wiki data (structure and generated pages) for a repository.
+    Cache key includes filter parameters to prevent serving stale documentation.
     """
     # Language validation
     supported_langs = configs["lang_config"]["supported_languages"]
     if not supported_langs.__contains__(language):
         language = configs["lang_config"]["default"]
 
-    logger.info(f"Attempting to retrieve wiki cache for {owner}/{repo} ({repo_type}), lang: {language}")
-    cached_data = await read_wiki_cache(owner, repo, repo_type, language)
+    # Parse comma-separated filter lists
+    excluded_dirs_list = excluded_dirs.split(',') if excluded_dirs else None
+    included_files_list = included_files.split(',') if included_files else None
+
+    logger.info(f"Attempting to retrieve wiki cache for {owner}/{repo} ({repo_type}), lang: {language}, comprehensive: {is_comprehensive}")
+    cached_data = await read_wiki_cache(
+        owner, repo, repo_type, language,
+        excluded_dirs_list, included_files_list, is_comprehensive
+    )
     if cached_data:
         return cached_data
     else:

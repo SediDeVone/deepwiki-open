@@ -55,7 +55,7 @@ This document tracks the implementation progress of recommendations for improvin
 - **File**: `/api/api.py`
 - **Current**: Cache key ignores `excludedDirs`, `includedFiles`, `isComprehensive`
 - **Target**: Include all filter parameters in cache key hash
-- **Status**: [ ] Not Started
+- **Status**: [✅] Completed
 - **Rationale**: Prevent serving stale cached documentation when filters change
 
 ### 3.2 Implement Incremental Updates
