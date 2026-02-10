@@ -426,7 +426,9 @@ Your task is to generate a comprehensive and accurate technical wiki page in Mar
 **[RELEVANT_SOURCE_FILES]:**
 ${filePaths.map(path => `- ${path}`).join('\n')}
 
-You will receive the content of these files through the RAG context below. Use this content to generate the documentation.
+You will receive the content of these files in two ways:
+1. **Primary file content**: The main file will be provided directly in a <currentFileContent> block
+2. **Related context**: Additional related files may be provided through RAG retrieval in the context section
 
 CRITICAL STARTING INSTRUCTION:
 The very first thing on the page MUST be a \`<details>\` block listing the source files you used.
@@ -441,7 +443,7 @@ ${filePaths.map(path => `- [${path}](${generateFileUrl(path)})`).join('\n')}
 
 Immediately after the \`<details>\` block, the main title of the page should be a H1 Markdown heading: \`# ${page.title}\`.
 
-IF THE RAG CONTEXT BELOW DOES NOT CONTAIN THE CONTENT OF THE SOURCE FILES, generate documentation based on the file name and any related files you can find in the context. Do NOT say "Source file not found" - instead, describe what the file likely does based on its name and any related context available.
+IMPORTANT: The primary source file content is provided directly in the <currentFileContent> block. Use this as your main source of information. The RAG context provides additional related files for cross-referencing.
 
 Based ONLY on the content of the \`[RELEVANT_SOURCE_FILES]\`:
 
@@ -537,7 +539,10 @@ Remember:
           messages: [{
             role: 'user',
             content: promptContent
-          }]
+          }],
+          // Pass the primary file path so the backend can fetch its content directly
+          // This ensures the file content is always available, not relying solely on RAG retrieval
+          filePath: filePaths.length > 0 ? filePaths[0] : undefined
         };
 
         // Add tokens if available
