@@ -1075,8 +1075,9 @@ IMPORTANT:
 
         console.log(`Starting generation for ${pages.length} pages with controlled concurrency`);
 
-        // Maximum concurrent requests
-        const MAX_CONCURRENT = 1;
+        // Maximum concurrent requests - increased from 1 to 5 for better performance
+        // on large Salesforce projects with many files
+        const MAX_CONCURRENT = 5;
 
         // Create a queue of pages
         const queue = [...pages];
