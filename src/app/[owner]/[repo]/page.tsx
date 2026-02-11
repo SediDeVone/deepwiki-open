@@ -417,9 +417,112 @@ export default function RepoWikiPage() {
 
         // Create the prompt content - simplified to avoid message dialogs
         // Explicitly include the topic and file paths so the LLM knows what to document
- const promptContent =
+        // Differentiate between comprehensive mode (single file) and concise mode (conceptual)
+        const isConceptualPage = !isComprehensiveView || filePaths.length > 1;
+        
+        // Common header for source files listing
+        const sourceFilesBlock = `<details>
+<summary>Relevant source files</summary>
+
+The following files were used as context for generating this wiki page:
+
+${filePaths.map(path => `- [${path}](${generateFileUrl(path)})`).join('\n')}
+</details>`;
+
+        // Language instruction
+        const languageInstruction = language === 'en' ? 'English' :
+            language === 'ja' ? 'Japanese (日本語)' :
+            language === 'zh' ? 'Mandarin Chinese (中文)' :
+            language === 'zh-tw' ? 'Traditional Chinese (繁體中文)' :
+            language === 'es' ? 'Spanish (Español)' :
+            language === 'kr' ? 'Korean (한국어)' :
+            language === 'vi' ? 'Vietnamese (Tiếng Việt)' : 
+            language === "pt-br" ? "Brazilian Portuguese (Português Brasileiro)" :
+            language === "fr" ? "Français (French)" :
+            language === "ru" ? "Русский (Russian)" :
+            'English';
+
+        // Mermaid syntax rules (shared between both modes)
+        const mermaidRules = `**CRITICAL MERMAID SYNTAX RULES (to avoid rendering errors):**
+   - **Node IDs**: Use simple alphanumeric IDs without spaces or special characters. Use underscores instead of spaces: \`UserInput\` not \`User Input\`
+   - **Node Labels**: Put labels in square brackets, quotes, or parentheses: \`A[User Input]\` or \`A["User Input"]\`
+   - **Special Characters**: Escape or quote labels containing special characters like parentheses, brackets, or quotes
+   - **Arrow Syntax**: Use correct arrow syntax - \`-->\` for arrows, \`---\` for lines. Do NOT use \`->\` alone in flowcharts
+   - **Subgraphs**: Always close subgraphs with \`end\` keyword
+   - **No Empty Nodes**: Every node must have content
+   - Use "graph TD" or "flowchart TD" (top-down) directive for flow diagrams
+   - NEVER use "graph LR" (left-right) as it causes rendering issues
+   - Maximum node width should be 3-4 words
+   - **Common Errors to Avoid:**
+     - Do NOT use \`:\` in node IDs (use it only for labels after the node definition)
+     - Do NOT use unbalanced brackets or parentheses
+     - Do NOT use HTML tags inside Mermaid diagrams
+     - Do NOT use \`&\` symbol - use "and" instead
+     - Do NOT start node IDs with numbers
+   - For sequence diagrams:
+     - Start with "sequenceDiagram" directive on its own line
+     - Define ALL participants at the beginning using "participant" keyword
+     - Use the correct Mermaid arrow syntax: ->> for requests, -->> for responses
+     - Use +/- suffix for activation boxes
+     - NEVER use flowchart-style labels like A--|label|-->B. Always use a colon for labels: A->>B: My Label`;
+
+        // Build prompt based on mode
+        const promptContent = isConceptualPage ? 
 `You are an expert technical writer and software architect.
-Your task is to generate a comprehensive and accurate technical wiki page in Markdown format about a specific feature, system, or module within a given software project.
+Your task is to generate a **CONCEPTUAL** technical wiki page in Markdown format that explains a feature, system, or architectural concept by synthesizing information from multiple source files.
+
+**[WIKI_PAGE_TOPIC]:** ${page.title}
+
+**[RELEVANT_SOURCE_FILES]:**
+${filePaths.map(path => `- ${path}`).join('\n')}
+
+This is a **CONCISE/CONCEPTUAL** documentation page. Your goal is to:
+- Explain the CONCEPT or FEATURE, not just describe individual files
+- Show how the components work TOGETHER
+- Provide architectural insights and data flow explanations
+- Help developers understand the "big picture"
+
+CRITICAL STARTING INSTRUCTION:
+The very first thing on the page MUST be a \`<details>\` block listing the source files you used.
+Format it exactly like this:
+${sourceFilesBlock}
+
+Immediately after the \`<details>\` block, the main title of the page should be a H1 Markdown heading: \`# ${page.title}\`.
+
+Based on the content of the \`[RELEVANT_SOURCE_FILES]\` and any RAG context provided, create documentation that covers:
+
+1.  **Introduction:** A concise overview (2-3 paragraphs) explaining what "${page.title}" is, its purpose, and how it fits into the overall system architecture.
+
+2.  **Architecture Overview:** Explain how the different components/files work together. Include a Mermaid diagram showing the relationships and data flow between components.
+
+3.  **Key Components:** For each major component or file, explain:
+    - Its responsibility and role
+    - Key classes, functions, or methods
+    - How it interacts with other components
+
+4.  **Data Flow:** Describe how data moves through the system. Use sequence diagrams or flowcharts where appropriate.
+
+5.  **Mermaid Diagrams:** EXTENSIVELY use Mermaid diagrams to visualize:
+    - Component relationships (flowchart or graph)
+    - Data flow (sequence diagrams)
+    - Class hierarchies (class diagrams)
+    
+${mermaidRules}
+
+6.  **Tables:** Summarize key information in tables (APIs, configurations, data models).
+
+7.  **Source Citations:** Cite specific files and line numbers for all information.
+
+IMPORTANT: Generate the content in ${languageInstruction} language.
+
+Remember:
+- Focus on explaining CONCEPTS and HOW THINGS WORK TOGETHER
+- This is NOT file-by-file documentation - synthesize information across files
+- Prioritize architectural understanding over implementation details
+- Use diagrams liberally to explain relationships and flows
+` :
+`You are an expert technical writer and software architect.
+Your task is to generate a comprehensive and accurate technical wiki page in Markdown format about a specific source file within a given software project.
 
 **[WIKI_PAGE_TOPIC]:** ${page.title}
 
@@ -433,13 +536,7 @@ You will receive the content of these files in two ways:
 CRITICAL STARTING INSTRUCTION:
 The very first thing on the page MUST be a \`<details>\` block listing the source files you used.
 Format it exactly like this:
-<details>
-<summary>Relevant source files</summary>
-
-The following files were used as context for generating this wiki page:
-
-${filePaths.map(path => `- [${path}](${generateFileUrl(path)})`).join('\n')}
-</details>
+${sourceFilesBlock}
 
 Immediately after the \`<details>\` block, the main title of the page should be a H1 Markdown heading: \`# ${page.title}\`.
 
@@ -447,95 +544,28 @@ IMPORTANT: The primary source file content is provided directly in the <currentF
 
 Based ONLY on the content of the \`[RELEVANT_SOURCE_FILES]\`:
 
-1.  **Introduction:** Start with a concise introduction (1-2 paragraphs) explaining the purpose, scope, and high-level overview of "${page.title}" within the context of the overall project. If relevant, and if information is available in the provided files, link to other potential wiki pages using the format \`[Link Text](#page-anchor-or-id)\`.
+1.  **Introduction:** Start with a concise introduction (1-2 paragraphs) explaining the purpose, scope, and high-level overview of "${page.title}" within the context of the overall project.
 
 2.  **Detailed Sections:** Break down "${page.title}" into logical sections using H2 (\`##\`) and H3 (\`###\`) Markdown headings. For each section:
-    *   Explain the architecture, components, data flow, or logic relevant to the section's focus, as evidenced in the source files.
-    *   Identify key functions, classes, data structures, API endpoints, or configuration elements pertinent to that section.
+    *   Explain the architecture, components, data flow, or logic relevant to the section's focus.
+    *   Identify key functions, classes, data structures, API endpoints, or configuration elements.
 
-3.  **Mermaid Diagrams:**
-    *   EXTENSIVELY use Mermaid diagrams (e.g., \`flowchart TD\`, \`sequenceDiagram\`, \`classDiagram\`, \`erDiagram\`, \`graph TD\`) to visually represent architectures, flows, relationships, and schemas found in the source files.
-    *   Ensure diagrams are accurate and directly derived from information in the \`[RELEVANT_SOURCE_FILES]\`.
-    *   Provide a brief explanation before or after each diagram to give context.
-    *   **CRITICAL MERMAID SYNTAX RULES (to avoid rendering errors):**
-       - **Node IDs**: Use simple alphanumeric IDs without spaces or special characters. Use underscores instead of spaces: \`UserInput\` not \`User Input\`
-       - **Node Labels**: Put labels in square brackets, quotes, or parentheses: \`A[User Input]\` or \`A["User Input"]\`
-       - **Special Characters**: Escape or quote labels containing special characters like parentheses, brackets, or quotes
-       - **Arrow Syntax**: Use correct arrow syntax - \`-->\` for arrows, \`---\` for lines. Do NOT use \`->\` alone in flowcharts
-       - **Subgraphs**: Always close subgraphs with \`end\` keyword
-       - **No Empty Nodes**: Every node must have content
-       - Use "graph TD" or "flowchart TD" (top-down) directive for flow diagrams
-       - NEVER use "graph LR" (left-right) as it causes rendering issues
-       - Maximum node width should be 3-4 words
-       - **Common Errors to Avoid:**
-         - Do NOT use \`:\` in node IDs (use it only for labels after the node definition)
-         - Do NOT use unbalanced brackets or parentheses
-         - Do NOT use HTML tags inside Mermaid diagrams
-         - Do NOT use \`&\` symbol - use "and" instead
-         - Do NOT start node IDs with numbers
-       - For sequence diagrams:
-         - Start with "sequenceDiagram" directive on its own line
-         - Define ALL participants at the beginning using "participant" keyword
-         - Optionally specify participant types: actor, boundary, control, entity, database, collections, queue
-         - Use descriptive but concise participant names, or use aliases: "participant A as Alice"
-         - Use the correct Mermaid arrow syntax (8 types available):
-           - -> solid line without arrow (rarely used)
-           - --> dotted line without arrow (rarely used)
-           - ->> solid line with arrowhead (most common for requests/calls)
-           - -->> dotted line with arrowhead (most common for responses/returns)
-           - ->x solid line with X at end (failed/error message)
-           - -->x dotted line with X at end (failed/error response)
-           - -) solid line with open arrow (async message, fire-and-forget)
-           - --) dotted line with open arrow (async response)
-           - Examples: A->>B: Request, B-->>A: Response, A->xB: Error, A-)B: Async event
-         - Use +/- suffix for activation boxes: A->>+B: Start (activates B), B-->>-A: End (deactivates B)
-         - Group related participants using "box": box GroupName ... end
-         - Use structural elements for complex flows:
-           - loop LoopText ... end (for iterations)
-           - alt ConditionText ... else ... end (for conditionals)
-           - opt OptionalText ... end (for optional flows)
-           - par ParallelText ... and ... end (for parallel actions)
-           - critical CriticalText ... option ... end (for critical regions)
-           - break BreakText ... end (for breaking flows/exceptions)
-         - Add notes for clarification: "Note over A,B: Description", "Note right of A: Detail"
-         - Use autonumber directive to add sequence numbers to messages
-         - NEVER use flowchart-style labels like A--|label|-->B. Always use a colon for labels: A->>B: My Label
+3.  **Mermaid Diagrams:** Use Mermaid diagrams to visually represent architectures, flows, relationships, and schemas.
+    
+${mermaidRules}
 
-4.  **Tables:**
-    *   Use Markdown tables to summarize information such as:
-        *   Key features or components and their descriptions.
-        *   API endpoint parameters, types, and descriptions.
-        *   Configuration options, their types, and default values.
-        *   Data model fields, types, constraints, and descriptions.
+4.  **Tables:** Use Markdown tables to summarize key features, API parameters, configuration options, or data model fields.
 
-5.  **Code Snippets (ENTIRELY OPTIONAL):**
-    *   Include short, relevant code snippets (e.g., Python, Java, JavaScript, SQL, JSON, YAML) directly from the \`[RELEVANT_SOURCE_FILES]\` to illustrate key implementation details, data structures, or configurations.
-    *   Ensure snippets are well-formatted within Markdown code blocks with appropriate language identifiers.
+5.  **Code Snippets (OPTIONAL):** Include short, relevant code snippets to illustrate key implementation details.
 
-6.  **Source Citations (EXTREMELY IMPORTANT):**
-    *   For EVERY piece of significant information, explanation, diagram, table entry, or code snippet, you MUST cite the specific source file(s) and relevant line numbers from which the information was derived.
-    *   Place citations at the end of the paragraph, under the diagram/table, or after the code snippet.
-    *   Use the exact format: \`Sources: [filename.ext:start_line-end_line]()\` for a range, or \`Sources: [filename.ext:line_number]()\` for a single line. Multiple files can be cited: \`Sources: [file1.ext:1-10](), [file2.ext:5](), [dir/file3.ext]()\` (if the whole file is relevant and line numbers are not applicable or too broad).
-    *   If an entire section is overwhelmingly based on one or two files, you can cite them under the section heading in addition to more specific citations within the section.
-    *   Cite the primary source file and any related files found in the RAG context.
+6.  **Source Citations (IMPORTANT):** Cite specific source files and line numbers for all information.
+    *   Use the format: \`Sources: [filename.ext:start_line-end_line]()\`
 
-7.  **Technical Accuracy:** All information must be derived SOLELY from the \`[RELEVANT_SOURCE_FILES]\`. Do not infer, invent, or use external knowledge about similar systems or common practices unless it's directly supported by the provided code. If information is not present in the provided files, do not include it or explicitly state its absence if crucial to the topic.
+7.  **Technical Accuracy:** All information must be derived SOLELY from the provided source files.
 
-8.  **Clarity and Conciseness:** Use clear, professional, and concise technical language suitable for other developers working on or learning about the project. Avoid unnecessary jargon, but use correct technical terms where appropriate.
+8.  **Conclusion/Summary:** End with a brief summary if appropriate.
 
-9.  **Conclusion/Summary:** End with a brief summary paragraph if appropriate for "${page.title}", reiterating the key aspects covered and their significance within the project.
-
-IMPORTANT: Generate the content in ${language === 'en' ? 'English' :
-            language === 'ja' ? 'Japanese (日本語)' :
-            language === 'zh' ? 'Mandarin Chinese (中文)' :
-            language === 'zh-tw' ? 'Traditional Chinese (繁體中文)' :
-            language === 'es' ? 'Spanish (Español)' :
-            language === 'kr' ? 'Korean (한국어)' :
-            language === 'vi' ? 'Vietnamese (Tiếng Việt)' : 
-            language === "pt-br" ? "Brazilian Portuguese (Português Brasileiro)" :
-            language === "fr" ? "Français (French)" :
-            language === "ru" ? "Русский (Russian)" :
-            'English'} language.
+IMPORTANT: Generate the content in ${languageInstruction} language.
 
 Remember:
 - Ground every claim in the provided source files.
@@ -699,7 +729,7 @@ Remember:
         setLoadingMessage(undefined); // Clear specific loading message
       }
     });
-  }, [generatedPages, currentToken, effectiveRepoInfo, selectedProviderState, selectedModelState, isCustomSelectedModelState, customSelectedModelState, modelExcludedDirs, modelExcludedFiles, language, activeContentRequests, generateFileUrl]);
+  }, [generatedPages, currentToken, effectiveRepoInfo, selectedProviderState, selectedModelState, isCustomSelectedModelState, customSelectedModelState, modelExcludedDirs, modelExcludedFiles, language, activeContentRequests, generateFileUrl, isComprehensiveView]);
 
   // Determine the wiki structure from repository data
   const determineWikiStructure = useCallback(async (fileTree: string, readme: string, owner: string, repo: string) => {
@@ -1006,22 +1036,68 @@ Return your analysis in the following XML format:
   </pages>
 </wiki_structure>
 ` : `
+Create a **CONCISE** technical documentation wiki that provides a high-level overview of the project.
+This is NOT a file-by-file documentation - instead, create conceptual pages that group related functionality.
+
+Think like a technical writer creating documentation for developers who want to understand:
+- What the project does and its architecture
+- Key components and how they work together
+- Important APIs, data flows, and integration points
+- Configuration and setup considerations
+
+Create approximately **5-15 pages** organized by CONCEPT, not by file. Examples of good page topics:
+- "System Architecture Overview"
+- "Authentication & Security"
+- "Data Model & Schema"
+- "API Reference"
+- "Core Business Logic"
+- "UI Components"
+- "Integration Points"
+- "Configuration Guide"
+
+Each page should reference MULTIPLE relevant source files that relate to that concept.
+
 Return your analysis in the following XML format:
 
 <wiki_structure>
-  <title>[Overall title for the wiki]</title>
-  <description>[Brief description of the repository]</description>
+  <title>[Project Name] Documentation</title>
+  <description>[Brief description of what the project does]</description>
+  <sections>
+    <section id="sec-overview">
+      <title>Overview</title>
+      <pages>
+        <page_ref>page-1</page_ref>
+        <page_ref>page-2</page_ref>
+      </pages>
+    </section>
+    <section id="sec-architecture">
+      <title>Architecture</title>
+      <pages>
+        <page_ref>page-3</page_ref>
+        <page_ref>page-4</page_ref>
+      </pages>
+    </section>
+  </sections>
   <pages>
     <page id="page-1">
-      <title>[Page title]</title>
-      <description>Description of [Page Title]</description>
+      <title>[Conceptual Page Title]</title>
+      <description>[What this page covers]</description>
       <importance>high</importance>
       <relevant_files>
-        <file_path>[Path to a relevant file]</file_path>
+        <file_path>[Path to relevant file 1]</file_path>
+        <file_path>[Path to relevant file 2]</file_path>
+        <file_path>[Path to relevant file 3]</file_path>
       </relevant_files>
     </page>
   </pages>
 </wiki_structure>
+
+IMPORTANT GUIDELINES FOR CONCISE MODE:
+1. Create **5-15 conceptual pages** that group related functionality
+2. Each page should reference **multiple relevant files** (3-10 files per page)
+3. Focus on explaining HOW things work together, not just WHAT each file contains
+4. Include diagrams and data flow explanations where appropriate
+5. Prioritize the most important aspects of the codebase
 `}
 
 IMPORTANT FORMATTING INSTRUCTIONS:
@@ -1029,13 +1105,22 @@ IMPORTANT FORMATTING INSTRUCTIONS:
 - DO NOT wrap the XML in markdown code blocks (no \`\`\` or \`\`\`xml)
 - Start directly with <wiki_structure> and end with </wiki_structure>
 
-IMPORTANT:
+${isComprehensiveView ? `
+IMPORTANT (COMPREHENSIVE MODE):
 1. I detected **${fileCount}** relevant files in the provided tree.
    - You MUST create exactly **${fileCount}** pages. ONE PAGE PER FILE.
    - **CRITICAL:** Do NOT hallucinate descriptions. Use generic descriptions like "Documentation for [FileName]".
    - Do NOT skip any file listed in the <file_tree>.
    - Do NOT group files.
    - The <relevant_files> tag MUST contain the exact path from the file tree.
+` : `
+IMPORTANT (CONCISE MODE):
+1. Create a well-organized wiki with **5-15 conceptual pages**
+2. Group related files into logical topics (e.g., "Authentication", "Data Access", "UI Components")
+3. Each page should cover a CONCEPT and reference multiple related files
+4. Focus on architecture, patterns, and how components interact
+5. Do NOT create one page per file - that's what Comprehensive mode is for
+`}
 4. Return ONLY valid XML with the structure specified above, with no markdown code block delimiters`
         }]
       };
